@@ -1,0 +1,7 @@
+# Pipeline (pipeline/*.py) and dashboards
+pandas>=2.0
+numpy>=1.26
+requests>=2.31
+matplotlib>=3.8
+psycopg2-binary>=2.9
+pygrametl>=2.7

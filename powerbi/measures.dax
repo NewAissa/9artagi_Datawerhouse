@@ -1,0 +1,155 @@
+// =====================================================================
+// 9ARTAGI Football Intelligence - DAX for Power BI
+//
+// TABLES AFTER IMPORT (rename them in Power Query / Data pane, right-click > Rename):
+//   Stats    = vw_player_season_context   (one row per player, club, competition, season)
+//   Board    = vw_scouting_players         (one row per player: score, confidence, priority...)
+//   KpiLong  = vw_scouting_kpi_long        (one row per player and KPI, with percentile)
+//   Audit    = etl_audit        Rejected = etl_rejected      (optional, data-quality page)
+//
+// HOW TO ADD: Accueil > Nouvelle mesure (or Nouvelle table for the three tables in part A).
+// Paste ONE block at a time. The name is the text before the first "=".
+//
+// RULES KEPT FROM THE PROJECT
+//  - rates are recomputed from summed counts, per 90 minutes
+//  - an unavailable statistic stays BLANK, never 0
+//  - percentages are written 0-100 (format the measure as number, 1 decimal)
+// =====================================================================
+
+
+// ===================== A. THREE SMALL TABLES (Modélisation > Nouvelle table) =====================
+// Period A and Period B: two independent season pickers. Leave them DISCONNECTED (no relationship).
+
+PeriodA = SELECTCOLUMNS(DISTINCT(Stats[season_label]), "Season A", Stats[season_label])
+
+PeriodB = SELECTCOLUMNS(DISTINCT(Stats[season_label]), "Season B", Stats[season_label])
+
+KpiList =
+DATATABLE(
+    "KPI", STRING, "Order", INTEGER,
+    {
+        {"Average rating", 1}, {"Goals per 90", 2}, {"Assists per 90", 3}, {"Shots per 90", 4},
+        {"Key passes per 90", 5}, {"Tackles + interceptions per 90", 6},
+        {"Duels won %", 7}, {"Dribble success %", 8}
+    }
+)
+// then: select KpiList[KPI] > Outil de colonne > Trier par colonne > Order
+
+
+// ===================== B. VOLUME AND SAMPLE-SIZE RULES =====================
+Minutes = SUM(Stats[minutes])
+Players = DISTINCTCOUNT(Stats[api_player_id])
+Player-seasons = COUNTROWS(Stats)
+U23 or younger players = CALCULATE(DISTINCTCOUNT(Stats[api_player_id]), Stats[age_category] IN {"U17", "U20", "U23"})
+Priority players = CALCULATE(COUNTROWS(Board), Board[monitoring_priority] = "Priority")
+Watch players = CALCULATE(COUNTROWS(Board), Board[monitoring_priority] = "Watch")
+Enough minutes = IF([Minutes] >= 450, 1, 0)
+Confidence = SWITCH(TRUE(), [Minutes] >= 1800, "High", [Minutes] >= 900, "Medium", [Minutes] >= 450, "Low", "Insufficient")
+
+
+// ===================== C. KPIs (attackers, midfielders, defenders, goalkeepers) =====================
+Goals per 90 = DIVIDE(SUM(Stats[goals]) * 90, SUM(Stats[minutes]))
+Assists per 90 = DIVIDE(SUM(Stats[assists]) * 90, SUM(Stats[minutes]))
+Shots per 90 = DIVIDE(SUM(Stats[shots_total]) * 90, SUM(Stats[minutes]))
+Key passes per 90 = DIVIDE(SUM(Stats[passes_key]) * 90, SUM(Stats[minutes]))
+Tackles per 90 = DIVIDE(SUM(Stats[tackles]) * 90, SUM(Stats[minutes]))
+Interceptions per 90 = DIVIDE(SUM(Stats[interceptions]) * 90, SUM(Stats[minutes]))
+
+Defensive actions per 90 =
+VAR t = SUM(Stats[tackles])
+VAR i = SUM(Stats[interceptions])
+RETURN IF(ISBLANK(t) || ISBLANK(i), BLANK(), DIVIDE((t + i) * 90, SUM(Stats[minutes])))
+
+// a percentage above 100 is impossible, so it is treated as unavailable
+Duels won % =
+VAR w = SUM(Stats[duels_won])
+VAR t = SUM(Stats[duels_total])
+RETURN IF(w > t, BLANK(), DIVIDE(w, t) * 100)
+
+Dribble success % =
+VAR w = SUM(Stats[dribbles_success])
+VAR t = SUM(Stats[dribbles_attempts])
+RETURN IF(w > t, BLANK(), DIVIDE(w, t) * 100)
+
+Goals + assists per 90 =
+IF(ISBLANK([Goals per 90]) && ISBLANK([Assists per 90]), BLANK(), [Goals per 90] + [Assists per 90])
+
+Saves per 90 = DIVIDE(SUM(Stats[saves]) * 90, SUM(Stats[minutes]))
+Goals conceded per 90 = DIVIDE(SUM(Stats[goals_conceded]) * 90, SUM(Stats[minutes]))
+Save % (approx.) = DIVIDE(SUM(Stats[saves]), SUM(Stats[saves]) + SUM(Stats[goals_conceded])) * 100
+
+Goalkeeper data check =
+VAR gc = SUM(Stats[goals_conceded])
+RETURN IF(NOT ISBLANK(gc) && gc = 0 && SUM(Stats[saves]) > 0 && [Minutes] >= 900, "Check source", "OK")
+
+Average rating =
+DIVIDE(
+    SUMX(FILTER(Stats, NOT ISBLANK(Stats[rating]) && Stats[minutes] > 0), Stats[rating] * Stats[minutes]),
+    SUMX(FILTER(Stats, NOT ISBLANK(Stats[rating]) && Stats[minutes] > 0), Stats[minutes])
+)
+
+Club rank in league = MIN(Stats[club_rank])
+
+
+// ===================== D. TWO CUSTOM PERIODS: PERIOD A vs PERIOD B =====================
+// The data is aggregated per season, so a "period" is a set of seasons you pick in the
+// Period A and Period B slicers (for example A = 2022/23, B = 2024/25).
+// If a slicer is empty, ALL seasons are used for that period.
+
+Minutes A = CALCULATE([Minutes], TREATAS(VALUES(PeriodA[Season A]), Stats[season_label]))
+Minutes B = CALCULATE([Minutes], TREATAS(VALUES(PeriodB[Season B]), Stats[season_label]))
+
+Rating A = CALCULATE([Average rating], TREATAS(VALUES(PeriodA[Season A]), Stats[season_label]))
+Rating B = CALCULATE([Average rating], TREATAS(VALUES(PeriodB[Season B]), Stats[season_label]))
+
+Rating change (B - A) = IF(ISBLANK([Rating A]) || ISBLANK([Rating B]), BLANK(), [Rating B] - [Rating A])
+
+// both periods need enough playing time, otherwise the change is noise (use as a visual-level filter = 1)
+Both periods reliable = IF([Minutes A] >= 225 && [Minutes B] >= 225, 1, 0)
+
+// value of the KPI chosen in KpiList, inside each period (used by the comparison table and chart)
+Value A =
+VAR k = SELECTEDVALUE(KpiList[KPI])
+RETURN CALCULATE(
+    SWITCH(k,
+        "Average rating", [Average rating], "Goals per 90", [Goals per 90],
+        "Assists per 90", [Assists per 90], "Shots per 90", [Shots per 90],
+        "Key passes per 90", [Key passes per 90],
+        "Tackles + interceptions per 90", [Defensive actions per 90],
+        "Duels won %", [Duels won %], "Dribble success %", [Dribble success %]),
+    TREATAS(VALUES(PeriodA[Season A]), Stats[season_label]))
+
+Value B =
+VAR k = SELECTEDVALUE(KpiList[KPI])
+RETURN CALCULATE(
+    SWITCH(k,
+        "Average rating", [Average rating], "Goals per 90", [Goals per 90],
+        "Assists per 90", [Assists per 90], "Shots per 90", [Shots per 90],
+        "Key passes per 90", [Key passes per 90],
+        "Tackles + interceptions per 90", [Defensive actions per 90],
+        "Duels won %", [Duels won %], "Dribble success %", [Dribble success %]),
+    TREATAS(VALUES(PeriodB[Season B]), Stats[season_label]))
+
+Change % (B vs A) = IF(ISBLANK([Value A]) || ISBLANK([Value B]), BLANK(), DIVIDE([Value B] - [Value A], [Value A]))
+
+Trend =
+SWITCH(TRUE(),
+    ISBLANK([Change % (B vs A)]), "n/a",
+    [Change % (B vs A)] > 0.02, "▲ better",
+    [Change % (B vs A)] < -0.02, "▼ worse",
+    "● stable")
+
+
+// ===================== E. AGE ANALYSIS =====================
+// Use Stats[age_band] (sorted by Stats[age_band_order]) and Stats[age_at_season_start] as axes.
+// Visual-level filter for age charts: Stats[minutes] >= 225 (a season row with real playing time).
+
+Rows with minutes = COUNTROWS(FILTER(Stats, Stats[minutes] > 0))
+
+
+// ===================== F. DATA QUALITY (completeness of each statistic) =====================
+Shots reported % = DIVIDE(COUNTROWS(FILTER(Stats, NOT ISBLANK(Stats[shots_total]) && Stats[minutes] > 0)), [Rows with minutes]) * 100
+Key passes reported % = DIVIDE(COUNTROWS(FILTER(Stats, NOT ISBLANK(Stats[passes_key]) && Stats[minutes] > 0)), [Rows with minutes]) * 100
+Duels reported % = DIVIDE(COUNTROWS(FILTER(Stats, NOT ISBLANK(Stats[duels_total]) && Stats[minutes] > 0)), [Rows with minutes]) * 100
+Goals reported % = DIVIDE(COUNTROWS(FILTER(Stats, NOT ISBLANK(Stats[goals]) && Stats[minutes] > 0)), [Rows with minutes]) * 100
+Rating reported % = DIVIDE(COUNTROWS(FILTER(Stats, NOT ISBLANK(Stats[rating]) && Stats[minutes] > 0)), [Rows with minutes]) * 100

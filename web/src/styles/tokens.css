@@ -1,0 +1,17 @@
+:root {
+  --red: #C90020; --burgundy: #6E0012; --ink: #191919; --cream: #F8F3E8; --white: #FFFFFF; --fx: .65;
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif; --font-body: "Instrument Sans", system-ui, sans-serif;
+}
+[data-theme="dark"] {
+  --bg: #191919; --bg-2: color-mix(in srgb, #6E0012 calc(var(--fx) * 45%), #191919);
+  --surface: color-mix(in srgb, #FFFFFF calc(var(--fx) * 7%), transparent); --surface-solid: #232020;
+  --line: color-mix(in srgb, #F8F3E8 18%, transparent); --text: #F8F3E8; --muted: #B9B0A0; --ink-2: #F8F3E8;
+  --glow: color-mix(in srgb, #C90020 calc(var(--fx) * 40%), transparent);
+}
+[data-theme="light"] {
+  --bg: #F8F3E8; --bg-2: color-mix(in srgb, #C90020 calc(var(--fx) * 8%), #F8F3E8);
+  --surface: color-mix(in srgb, #FFFFFF calc(var(--fx) * 100% + 0%), #F8F3E8); --surface-solid: #FFFFFF;
+  --line: color-mix(in srgb, #191919 14%, transparent); --text: #191919; --muted: #5E574B; --ink-2: #191919;
+  --glow: color-mix(in srgb, #C90020 calc(var(--fx) * 14%), transparent);
+}
+[data-theme="dark"], [data-theme="light"] { --burgundy-lt: #B23A52; }

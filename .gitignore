@@ -1,0 +1,47 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+
+# Node.js
+node_modules/
+dist/
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# Raw and intermediate data
+data/raw/
+data/profiling/
+data/reference/
+exports/
+
+# Keep only selected clean datasets
+data/clean/*
+!data/clean/player_season_clean.csv
+!data/clean/player_kpis_ready.csv
+!data/clean/player_kpis_ranking.csv
+!data/clean/wikidata_players_cleaned.csv
+!data/clean/wikidata_clubs_cleaned.csv
+!data/clean/coverage.csv
+!data/clean/post_cleaning_quality.csv
+!data/clean/cleaning_manifest.json
+
+# Local-only files
+backups/
+logs/
+*.log
+*.zip
+*.bak
+*.before*
+patch_backend.py
+patch_frontend.py

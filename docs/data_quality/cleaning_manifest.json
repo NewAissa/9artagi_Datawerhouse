@@ -1,0 +1,47 @@
+{
+    "project": "9ARTAGI Football Data Warehouse",
+    "notebook": "02 - Pandas Data Cleaning and Transformation",
+    "run_id": "350ad4c3-e20b-4eef-bdf2-2872590efc87",
+    "parent_profile_run_id": "30eb91e9-1fc5-4b19-8b7c-d7a818836efc",
+    "started_at": "2026-12-17T15:55:04.466212+00:00",
+    "completed_at": "2026-12-17T16:11:23.361168+00:00",
+    "source": {
+        "raw_json_files": 83,
+        "api_player_season_files": 79,
+        "wikidata_bindings": 183
+    },
+    "api_football": {
+        "player_season_records": 67,
+        "statistics_records": 326,
+        "successful_empty_responses": 11,
+        "api_errors": 1,
+        "total_response_issues": 12
+    },
+    "wikidata": {
+        "original_bindings": 183,
+        "exact_duplicate_bindings_removed": 59,
+        "remaining_bindings": 124,
+        "unique_players": 106,
+        "player_club_relationships": 53,
+        "unique_club_labels": 36,
+        "attribute_conflicts": 0
+    },
+    "quality": {
+        "rejected_records": 0,
+        "cleaning_log_entries": 59,
+        "player_season_uniqueness": "passed",
+        "wikidata_qid_uniqueness": "passed",
+        "player_club_uniqueness": "passed",
+        "club_relationship_referential_integrity": "passed",
+        "direct_api_wikidata_join": false
+    },
+    "outputs": {
+        "api_players": "cleaned/api_players_accepted.csv",
+        "api_statistics": "cleaned/api_statistics_accepted.csv",
+        "wikidata_players": "cleaned/wikidata_players_cleaned.csv",
+        "wikidata_clubs": "cleaned/wikidata_clubs_cleaned.csv",
+        "api_issues": "cleaned/api_response_issues.csv",
+        "rejected_records": "cleaned/rejected_records.csv",
+        "change_log": "cleaned/cleaning_change_log.csv"
+    }
+}
